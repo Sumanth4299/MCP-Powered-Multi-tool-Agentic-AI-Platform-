@@ -7,7 +7,6 @@ from datetime import datetime
 import json
 from pathlib import Path
 from typing import Any
-from typing import Any
 
 try:
     from mcp.server.fastmcp import FastMCP, Context  # type: ignore[attr-defined]
@@ -73,6 +72,48 @@ async def check_holidays(
         "date": date,
         "holidays": matches,
         "message": f"Detected {len(matches)} official holiday(s) on {date}: {', '.join([m['name'] for m in matches])}."
+    }, indent=2)
+
+
+@mcp.tool(
+    name="list_holidays",
+    description=(
+        "List Indian public holidays in a date range. Args: start_date and end_date "
+        "(YYYY-MM-DD), region (India, Telangana, etc.; default India). The bundled dataset "
+        "currently covers 2026 only, so always disclose that coverage limitation."
+    ),
+)
+async def list_holidays(
+    start_date: str, end_date: str, region: str = "India"
+) -> str:
+    try:
+        start = datetime.strptime(start_date.strip(), "%Y-%m-%d").date()
+        end = datetime.strptime(end_date.strip(), "%Y-%m-%d").date()
+    except ValueError:
+        return json.dumps({"error": "Dates must use YYYY-MM-DD format."})
+    if end < start:
+        return json.dumps({"error": "end_date must be on or after start_date."})
+    if (end - start).days > 366:
+        return json.dumps({"error": "Date range cannot exceed 367 days."})
+
+    target_region = (region or "India").strip().lower()
+    matches = []
+    for holiday in _load_holidays():
+        try:
+            holiday_date = datetime.strptime(holiday["date"], "%Y-%m-%d").date()
+        except (KeyError, TypeError, ValueError):
+            continue
+        holiday_region = str(holiday.get("region", "India")).lower()
+        if start <= holiday_date <= end and (
+            target_region == "all" or holiday_region in {"india", target_region}
+        ):
+            matches.append(holiday)
+    matches.sort(key=lambda item: item["date"])
+    return json.dumps({
+        "region": region, "start_date": start_date, "end_date": end_date,
+        "holidays": matches, "count": len(matches),
+        "dataset_coverage": "2026 only",
+        "coverage_warning": "This bundled demo dataset covers 2026 only; an empty result outside 2026 does not confirm a working day.",
     }, indent=2)
 
 

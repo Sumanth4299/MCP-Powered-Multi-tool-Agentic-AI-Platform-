@@ -21,6 +21,7 @@ class AgentState(TypedDict):
     """
     messages: Annotated[Sequence[BaseMessage], add_messages]
     user_id: uuid.UUID
+    user_timezone: str
     current_thread_id: str
     tool_call_history: list[ToolExecutionRecord]
     pending_confirmation: bool

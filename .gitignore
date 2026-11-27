@@ -1,4 +1,4 @@
-﻿# Virtual environment
+# Virtual environment
 .venv/
 venv/
 ENV/
@@ -16,3 +16,9 @@ __pycache__/
 .env
 
 .vscode/
+
+# Local SQLite data
+*.db
+*.db-wal
+*.db-shm
+*.sqlite3

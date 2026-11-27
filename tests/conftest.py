@@ -3,7 +3,8 @@ from collections.abc import AsyncGenerator
 
 # Configure test environment variables prior to package loading
 os.environ["SECRET_KEY"] = "test-secret-key-32-characters-long-minimum-abc123"
-os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///:memory:"
+os.environ["USER_DB_URL"] = "sqlite+aiosqlite:///:memory:"   # tests never need a PostgreSQL server
+os.environ["TASK_DB_URL"] = "sqlite+aiosqlite:///:memory:"
 
 import pytest
 from httpx import ASGITransport, AsyncClient

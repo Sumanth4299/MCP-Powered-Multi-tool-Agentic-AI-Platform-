@@ -166,3 +166,24 @@ async def test_task_user_id_uses_context_not_tool_arguments(monkeypatch) -> None
         assert task_user_id_ctx.get() == previous_user_id
     finally:
         task_user_id_ctx.set(previous_user_id)
+
+
+@pytest.mark.asyncio
+async def test_task_tool_receives_authenticated_user_timezone():
+    import uuid
+    from mcp_servers.task_server import current_user_timezone_ctx
+
+    user_id = uuid.uuid4()
+    seen = {}
+
+    class Server:
+        async def call_tool(self, *, name, arguments):
+            seen["timezone"] = current_user_timezone_ctx.get()
+            return "ok"
+
+    converted = convert_fastmcp_to_langchain(
+        _tool(), Server(), user_id=user_id, user_timezone="America/New_York"
+    )
+    assert await converted.ainvoke({"value": "x"}) == "ok"
+    assert seen["timezone"] == "America/New_York"
+    assert current_user_timezone_ctx.get() is None

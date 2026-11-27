@@ -1,5 +1,5 @@
 import uuid
-from sqlalchemy import ForeignKey, Index, LargeBinary, String, Uuid
+from sqlalchemy import Index, LargeBinary, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.models.base import Base, TimestampMixin
@@ -20,7 +20,8 @@ class IntegrationSettings(Base, TimestampMixin):
     )
     user_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True),
-        ForeignKey("users.id", ondelete="CASCADE"),
+        # No ForeignKey: users live in PostgreSQL, this table in SQLite (a constraint cannot span
+        # two databases). Ownership is enforced by the mandatory `WHERE user_id = :uid` filters.
         index=True,
         nullable=False,
     )

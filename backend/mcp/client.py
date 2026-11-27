@@ -15,6 +15,7 @@ from mcp.client.sse import sse_client
 from mcp.client.stdio import stdio_client
 
 from mcp_servers.task_server import current_user_id_ctx
+from backend.config import get_settings
 
 
 class MCPTaskClientAdapter:
@@ -37,8 +38,11 @@ class MCPTaskClientAdapter:
         Ensures `user_id` is bound to the transport session without LLM visibility.
         """
         if self.transport_type == "sse":
-            # SSE Transport: pass user_id as an authenticated header
-            headers = {"x-user-id": str(user_id)}
+            # SSE Transport: pass identity with the required shared-secret credential
+            settings = get_settings()
+            if not settings.MCP_SHARED_SECRET:
+                raise RuntimeError("MCP_SHARED_SECRET must be configured before using remote MCP transport.")
+            headers = {"x-user-id": str(user_id), "x-mcp-secret": settings.MCP_SHARED_SECRET}
             async with sse_client(self.server_url, headers=headers) as (read_stream, write_stream):
                 async with ClientSession(read_stream, write_stream) as session:
                     await session.initialize()

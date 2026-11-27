@@ -18,6 +18,17 @@ class UserRegister(BaseModel):
         return value
 
 
+class UserUpdate(BaseModel):
+    timezone: str = Field(..., max_length=50)
+
+    @field_validator("timezone")
+    @classmethod
+    def validate_iana_timezone(cls, value: str) -> str:
+        if value not in zoneinfo.available_timezones():
+            raise ValueError(f"'{value}' is not a recognized IANA timezone identifier.")
+        return value
+
+
 class UserLogin(BaseModel):
     email: EmailStr = Field(...)
     password: str = Field(..., min_length=1)

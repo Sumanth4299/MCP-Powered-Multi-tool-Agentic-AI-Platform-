@@ -7,7 +7,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 os.environ["SECRET_KEY"] = "test-secret-key-32-characters-long-minimum-abc123"
-os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///:memory:"
+os.environ["USER_DB_URL"] = "sqlite+aiosqlite:///:memory:"   # tests never need a PostgreSQL server
+os.environ["TASK_DB_URL"] = "sqlite+aiosqlite:///:memory:"
 
 from backend.models.base import Base
 from backend.models.reminder import InAppNotification, Reminder, ReminderStatus
@@ -205,3 +206,101 @@ async def test_idempotent_delivery_prevents_duplicates(sample_user: User):
         )
         notifications = notif_res.scalars().all()
         assert len(notifications) == 1
+
+
+# --- 7-day task retention ------------------------------------------------------------------------
+
+async def _make_task(user: User, title: str, age_days: int, due_in_days: float | None = None) -> uuid.UUID:
+    """Insert a task `age_days` old (with a scheduled reminder) and return its id."""
+    now = datetime.now(timezone.utc)
+    async with TestSession() as session:
+        task = Task(
+            user_id=user.id,
+            title=title,
+            created_at=now - timedelta(days=age_days),
+            due_at=(now + timedelta(days=due_in_days)) if due_in_days is not None else None,
+        )
+        session.add(task)
+        await session.flush()
+        session.add(
+            Reminder(
+                task_id=task.id,
+                user_id=user.id,
+                scheduled_at=now + timedelta(days=1),
+                status=ReminderStatus.SCHEDULED,
+            )
+        )
+        await session.commit()
+        return task.id
+
+
+async def _surviving(model) -> int:
+    async with TestSession() as session:
+        return len((await session.execute(select(model))).scalars().all())
+
+
+@pytest.mark.asyncio
+async def test_purge_hard_deletes_old_tasks_and_their_reminders(sample_user: User, monkeypatch):
+    from backend.scheduler import engine as scheduler_engine
+    monkeypatch.setattr(scheduler_engine.settings, "TASK_RETENTION_DAYS", 7)
+    purge_expired_tasks = scheduler_engine.purge_expired_tasks
+
+    await _make_task(sample_user, "Old and undated", age_days=8)
+    await _make_task(sample_user, "Old and long past due", age_days=10, due_in_days=-9)
+    fresh = await _make_task(sample_user, "Created yesterday", age_days=1)
+
+    counts = await purge_expired_tasks()
+
+    assert counts["tasks"] == 2 and counts["reminders"] == 2
+    async with TestSession() as session:
+        remaining = (await session.execute(select(Task))).scalars().all()
+        assert [t.id for t in remaining] == [fresh]          # truly gone, not soft-deleted
+        reminders = (await session.execute(select(Reminder))).scalars().all()
+        assert [r.task_id for r in reminders] == [fresh]     # no orphaned reminders
+
+
+@pytest.mark.asyncio
+async def test_purge_keeps_an_old_task_that_is_still_upcoming(sample_user: User, monkeypatch):
+    from backend.scheduler import engine as scheduler_engine
+    monkeypatch.setattr(scheduler_engine.settings, "TASK_RETENTION_DAYS", 7)
+
+    await _make_task(sample_user, "Dentist next week", age_days=9, due_in_days=5)
+
+    assert (await scheduler_engine.purge_expired_tasks())["tasks"] == 0
+    assert await _surviving(Task) == 1
+
+    # The strict, age-only rule is one setting away.
+    monkeypatch.setattr(scheduler_engine.settings, "TASK_RETENTION_KEEP_FUTURE_DUE", False)
+    assert (await scheduler_engine.purge_expired_tasks())["tasks"] == 1
+    assert await _surviving(Task) == 0
+
+
+@pytest.mark.asyncio
+async def test_purge_expires_old_notifications_only(sample_user: User, monkeypatch):
+    from backend.scheduler import engine as scheduler_engine
+    monkeypatch.setattr(scheduler_engine.settings, "NOTIFICATION_RETENTION_DAYS", 7)
+    purge_expired_tasks = scheduler_engine.purge_expired_tasks
+
+    now = datetime.now(timezone.utc)
+    async with TestSession() as session:
+        session.add_all(
+            [
+                InAppNotification(user_id=sample_user.id, title="old", message="m", created_at=now - timedelta(days=8)),
+                InAppNotification(user_id=sample_user.id, title="new", message="m", created_at=now - timedelta(days=1)),
+            ]
+        )
+        await session.commit()
+
+    assert (await purge_expired_tasks())["notifications"] == 1
+    async with TestSession() as session:
+        titles = [n.title for n in (await session.execute(select(InAppNotification))).scalars().all()]
+    assert titles == ["new"]
+
+
+def test_purge_job_is_registered_daily():
+    import inspect
+
+    from backend.scheduler import engine as scheduler_engine
+
+    source = inspect.getsource(scheduler_engine.start_scheduler)
+    assert 'id="purge_expired_tasks"' in source and 'trigger="cron"' in source

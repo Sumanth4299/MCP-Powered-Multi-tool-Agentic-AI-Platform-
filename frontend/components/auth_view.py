@@ -5,6 +5,7 @@ Provides clean tabbed views for Login and Registration with input validation.
 
 import streamlit as st
 from frontend.utils.api_client import APIClient, APIError
+from frontend.utils.timezones import TIMEZONES
 
 
 def render_auth_view() -> None:
@@ -13,9 +14,10 @@ def render_auth_view() -> None:
     with col_center:
         st.markdown(
             """
-            <div style="text-align: center; margin-bottom: 2rem;">
-                <h1 style="margin-bottom: 0.2rem;">⚡ Productivity Agent</h1>
-                <p style="color: #64748b;">Autonomous Task Management via Model Context Protocol</p>
+            <div class="auth-hero">
+                <div class="logo">⚡</div>
+                <h1>Productivity Agent</h1>
+                <p>Plan your day in plain English. Tasks, reminders, holidays and calendar in one chat.</p>
             </div>
             """,
             unsafe_allow_html=True,
@@ -51,9 +53,10 @@ def render_auth_view() -> None:
                 name = st.text_input("Full Name", placeholder="Alex Mercer").strip()
                 reg_email = st.text_input("Email", placeholder="alex@university.edu").strip()
                 reg_password = st.text_input("Password (min. 8 characters)", type="password")
+                # Used to interpret "tomorrow at 6pm" and to display task times.
                 reg_timezone = st.selectbox(
                     "Timezone",
-                    options=["UTC", "America/New_York", "Europe/London", "Asia/Kolkata", "Asia/Tokyo"],
+                    options=TIMEZONES,
                     index=0,
                 )
                 reg_submitted = st.form_submit_button("Register", use_container_width=True)

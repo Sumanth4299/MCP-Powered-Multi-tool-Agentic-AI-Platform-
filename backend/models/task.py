@@ -2,11 +2,11 @@ from datetime import datetime
 import enum
 import uuid
 
-from sqlalchemy import DateTime, ForeignKey, Index, String, Text, Uuid
+from sqlalchemy import DateTime, Index, String, Text, Uuid
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from backend.models.base import Base, TimestampMixin
+from backend.models.base import Base, TimestampMixin, UTCDateTime
 
 
 class TaskPriority(str, enum.Enum):
@@ -38,7 +38,8 @@ class Task(Base, TimestampMixin):
     )
     user_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True),
-        ForeignKey("users.id", ondelete="CASCADE"),
+        # No ForeignKey: users live in PostgreSQL, this table in SQLite (a constraint cannot span
+        # two databases). Ownership is enforced by the mandatory `WHERE user_id = :uid` filters.
         index=True,
         nullable=False,
     )
@@ -51,7 +52,7 @@ class Task(Base, TimestampMixin):
         nullable=True,
     )
     due_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True),
+        UTCDateTime(),
         nullable=True,
     )
     priority: Mapped[TaskPriority] = mapped_column(
@@ -70,11 +71,11 @@ class Task(Base, TimestampMixin):
         nullable=False,
     )
     completed_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True),
+        UTCDateTime(),
         nullable=True,
     )
     deleted_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True),
+        UTCDateTime(),
         nullable=True,
         index=True,
     )

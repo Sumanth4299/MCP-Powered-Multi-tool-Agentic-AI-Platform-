@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.api.deps import get_current_user
@@ -9,6 +10,7 @@ from backend.schemas.auth import (
     UserLogin,
     UserRegister,
     UserResponse,
+    UserUpdate,
 )
 from backend.services import auth_service
 
@@ -31,7 +33,15 @@ async def register(
             status_code=status.HTTP_409_CONFLICT,
             detail="A user with this email address already exists.",
         )
-    return await auth_service.register_new_user(db, user_in)
+    try:
+        return await auth_service.register_new_user(db, user_in)
+    except IntegrityError:
+        # Two simultaneous sign-ups with the same email: the unique index wins.
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="A user with this email address already exists.",
+        )
 
 
 @router.post(
@@ -69,4 +79,21 @@ async def login(
 async def get_me(
     current_user: User = Depends(get_current_user),
 ) -> User:
+    return current_user
+
+
+@router.patch(
+    "/me",
+    response_model=UserResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Update profile settings (timezone)",
+)
+async def update_me(
+    payload: UserUpdate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> User:
+    current_user.timezone = payload.timezone
+    await db.commit()
+    await db.refresh(current_user)
     return current_user

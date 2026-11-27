@@ -1,7 +1,7 @@
 [project]
 name = "mcp-productivity-agent"
 version = "0.1.0"
-description = "Phase 1: Core Authentication & Isolation Backend for MCP Personal Productivity Agent"
+description = "MCP-based personal productivity agent (FastAPI, FastMCP, LangGraph, Streamlit; PostgreSQL for accounts, SQLite for working data)"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
@@ -9,6 +9,7 @@ dependencies = [
     "uvicorn[standard]>=0.30.0",
     "sqlalchemy[asyncio]>=2.0.35",
     "psycopg[binary]>=3.2.0",
+    "aiosqlite>=0.20.0",
     "pydantic[email]>=2.9.0",
     "pydantic-settings>=2.5.0",
     "pyjwt>=2.9.0",
@@ -18,7 +19,7 @@ dependencies = [
     "mcp>=1.1.0",
     "langchain-google-genai>=2.0.0",
     "langgraph>=0.2.20",
-    "langgraph-checkpoint-postgres>=2.0.0",
+    "langgraph-checkpoint-sqlite>=2.0.0",
     "streamlit>=1.39.0",
     "httpx>=0.27.0",
     "google-auth-oauthlib>=1.2.0",

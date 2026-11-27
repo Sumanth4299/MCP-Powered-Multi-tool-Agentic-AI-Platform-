@@ -14,7 +14,7 @@ from sqlalchemy import (
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from backend.models.base import Base, TimestampMixin
+from backend.models.base import Base, TimestampMixin, UTCDateTime
 
 
 class ReminderStatus(str, enum.Enum):
@@ -46,12 +46,13 @@ class Reminder(Base, TimestampMixin):
     )
     user_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True),
-        ForeignKey("users.id", ondelete="CASCADE"),
+        # No ForeignKey: users live in PostgreSQL, this table in SQLite (a constraint cannot span
+        # two databases). Ownership is enforced by the mandatory `WHERE user_id = :uid` filters.
         index=True,
         nullable=False,
     )
     scheduled_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
+        UTCDateTime(),
         nullable=False,
         index=True,
     )
@@ -62,7 +63,7 @@ class Reminder(Base, TimestampMixin):
         index=True,
     )
     sent_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True),
+        UTCDateTime(),
         nullable=True,
     )
     retry_count: Mapped[int] = mapped_column(
@@ -94,7 +95,8 @@ class InAppNotification(Base, TimestampMixin):
     )
     user_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True),
-        ForeignKey("users.id", ondelete="CASCADE"),
+        # No ForeignKey: users live in PostgreSQL, this table in SQLite (a constraint cannot span
+        # two databases). Ownership is enforced by the mandatory `WHERE user_id = :uid` filters.
         index=True,
         nullable=False,
     )

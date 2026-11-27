@@ -12,10 +12,13 @@ from mcp_servers.calendar_server import (
     mcp as calendar_mcp,
 )
 from mcp_servers.holiday_server import mcp as holiday_mcp
+from mcp_servers.weather_server import mcp as weather_mcp
 from mcp_servers.task_server import (
     current_user_id_ctx as task_user_id_ctx,
     mcp as task_mcp,
 )
+from backend.services.task_service import TaskService
+from mcp_servers.task_server import current_user_timezone_ctx
 
 
 def make_pydantic_model(
@@ -62,6 +65,7 @@ def convert_fastmcp_to_langchain(
     tool: Any,
     server: Any,
     user_id: uuid.UUID | None = None,
+    user_timezone: str | None = None,
 ) -> StructuredTool:
     """
     Convert a FastMCP tool into a LangChain StructuredTool.
@@ -110,6 +114,8 @@ def convert_fastmcp_to_langchain(
         context_tokens = []
         if user_id is not None and server is task_mcp:
             context_tokens.append((task_user_id_ctx, task_user_id_ctx.set(user_id)))
+            if user_timezone:
+                context_tokens.append((current_user_timezone_ctx, current_user_timezone_ctx.set(user_timezone)))
         elif user_id is not None and server is calendar_mcp:
             context_tokens.append((calendar_user_id_ctx, calendar_user_id_ctx.set(user_id)))
 
@@ -161,7 +167,9 @@ def convert_fastmcp_to_langchain(
     )
 
 
-async def get_federated_tools(user_id: uuid.UUID) -> list[StructuredTool]:
+async def get_federated_tools(
+    user_id: uuid.UUID, user_timezone: str | None = None
+) -> list[StructuredTool]:
     tools: list[StructuredTool] = []
 
     # FastMCP exposes async list_tools()
@@ -169,9 +177,17 @@ async def get_federated_tools(user_id: uuid.UUID) -> list[StructuredTool]:
     for tool in holiday_tools:
         tools.append(convert_fastmcp_to_langchain(tool, holiday_mcp))
 
+    weather_tools = await weather_mcp.list_tools()
+    for tool in weather_tools:
+        tools.append(convert_fastmcp_to_langchain(tool, weather_mcp))
+
     task_tools = await task_mcp.list_tools()
     for tool in task_tools:
-        tools.append(convert_fastmcp_to_langchain(tool, task_mcp, user_id=user_id))
+        tools.append(
+            convert_fastmcp_to_langchain(
+                tool, task_mcp, user_id=user_id, user_timezone=user_timezone
+            )
+        )
 
     cal_tools = await calendar_mcp.list_tools()
     for tool in cal_tools:

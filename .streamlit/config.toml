@@ -1,0 +1,15 @@
+# Base theme for the app (frontend/styles.py adds the finer polish on top).
+[theme]
+base = "light"
+primaryColor = "#4f46e5"
+backgroundColor = "#f8fafc"
+secondaryBackgroundColor = "#ffffff"
+textColor = "#0f172a"
+font = "sans serif"
+
+[client]
+# Hides the "Deploy" button and developer menu for a cleaner, product-like look.
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false

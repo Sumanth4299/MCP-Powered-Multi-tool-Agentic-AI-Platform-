@@ -26,7 +26,7 @@ async def test_agent_node_adds_timestamp_to_existing_system_message(monkeypatch)
             captured_messages.extend(messages)
             return AIMessage(content="Ready")
 
-    async def mock_get_federated_tools(*, user_id):
+    async def mock_get_federated_tools(*, user_id, user_timezone=None):
         assert isinstance(user_id, uuid.UUID)
         return []
 

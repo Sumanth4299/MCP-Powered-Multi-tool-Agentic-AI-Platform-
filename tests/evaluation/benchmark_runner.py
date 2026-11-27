@@ -57,7 +57,7 @@ BENCHMARK_PROMPTS = [
 
     # Cross-chat/context restoration (26–30)
     {"category": "cross_chat", "prompt": "Mark Database Systems Report as completed", "expected_tool": "complete_task", "expected_args": {}},
-    {"category": "cross_chat", "prompt": "Update Submit Project Pitch to high priority", "expected_tool": "update_task", "expected_args": {"priority": "high"}},
+    {"category": "cross_chat", "prompt": "Update Submit Project Pitch to high priority", "expected_tool": "update_task", "expected_args": {"new_priority": "high"}},
     {"category": "cross_chat", "prompt": "Find the task about my B.Tech seminar slides", "expected_tool": "search_tasks", "expected_args": {"query": "B.Tech seminar slides"}},
     {"category": "cross_chat", "prompt": "Show all my tasks again", "expected_tool": "list_tasks", "expected_args": {}},
     {"category": "cross_chat", "prompt": "Complete my project pitch task", "expected_tool": "complete_task", "expected_args": {}},

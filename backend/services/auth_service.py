@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime, timedelta, timezone
 from typing import Any
 import uuid
@@ -67,6 +68,45 @@ def decode_access_token(token: str) -> dict[str, Any]:
     )
 
 
+# --- Signed OAuth "state" (CSRF / account-binding protection) -----------------
+# The state is signed with a key derived from SECRET_KEY, so it can never be
+# accepted as a login token (and vice versa), and a user cannot forge another
+# user's id into the Google callback.
+_OAUTH_STATE_TTL = timedelta(minutes=10)
+_OAUTH_PURPOSE = "google_oauth"
+
+
+def _oauth_state_key() -> str:
+    return f"{settings.SECRET_KEY}:google-oauth-state"
+
+
+def create_oauth_state(user_id: uuid.UUID) -> str:
+    now = datetime.now(timezone.utc)
+    return jwt.encode(
+        {
+            "sub": str(user_id),
+            "purpose": _OAUTH_PURPOSE,
+            "iat": int(now.timestamp()),
+            "exp": int((now + _OAUTH_STATE_TTL).timestamp()),
+        },
+        _oauth_state_key(),
+        algorithm="HS256",
+    )
+
+
+def decode_oauth_state(state: str) -> uuid.UUID:
+    """Return the user id bound to `state`; raises jwt.PyJWTError / ValueError if invalid."""
+    payload = jwt.decode(
+        state,
+        _oauth_state_key(),
+        algorithms=["HS256"],
+        options={"require": ["sub", "exp"]},
+    )
+    if payload.get("purpose") != _OAUTH_PURPOSE:
+        raise jwt.InvalidTokenError("Unexpected token purpose.")
+    return uuid.UUID(payload["sub"])
+
+
 async def get_user_by_email(db: AsyncSession, email: str) -> User | None:
     """Fetch user by case-insensitive unique email."""
     stmt = select(User).where(User.email == email.lower().strip())
@@ -86,7 +126,8 @@ async def register_new_user(db: AsyncSession, user_in: UserRegister) -> User:
     new_user = User(
         name=user_in.name.strip(),
         email=user_in.email.lower().strip(),
-        password_hash=hash_password(user_in.password),
+        # Argon2 is deliberately slow and memory-hard: keep it off the event loop.
+        password_hash=await asyncio.to_thread(hash_password, user_in.password),
         timezone=user_in.timezone,
     )
     db.add(new_user)
@@ -104,6 +145,6 @@ async def authenticate_user(
     user = await get_user_by_email(db, email)
     if not user:
         return None
-    if not verify_password(password, user.password_hash):
+    if not await asyncio.to_thread(verify_password, password, user.password_hash):
         return None
     return user

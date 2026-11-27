@@ -8,7 +8,8 @@ from langchain_core.messages import AIMessage, ToolMessage
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 os.environ["SECRET_KEY"] = "test-secret-key-32-characters-long-minimum-abc123"
-os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///:memory:"
+os.environ["USER_DB_URL"] = "sqlite+aiosqlite:///:memory:"   # tests never need a PostgreSQL server
+os.environ["TASK_DB_URL"] = "sqlite+aiosqlite:///:memory:"
 os.environ["GEMINI_API_KEY"] = "mock_gemini_api_key"
 
 from backend.api.deps import get_current_user

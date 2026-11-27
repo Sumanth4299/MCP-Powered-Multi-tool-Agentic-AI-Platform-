@@ -8,7 +8,8 @@ import pytest
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 os.environ["SECRET_KEY"] = "test-secret-key-32-characters-long-minimum-abc123"
-os.environ["DATABASE_URL"] = "sqlite+aiosqlite:///:memory:"
+os.environ["USER_DB_URL"] = "sqlite+aiosqlite:///:memory:"   # tests never need a PostgreSQL server
+os.environ["TASK_DB_URL"] = "sqlite+aiosqlite:///:memory:"
 os.environ["ENCRYPTION_KEY"] = "t_h-XyZ1234567890abcdefghijklmnopqrstuvwxyz="
 
 from backend.models.base import Base
@@ -88,6 +89,24 @@ async def test_check_holidays_working_day():
     res = await check_holidays(date="2026-10-05", region="India")
     data = json.loads(res)
     assert data["is_holiday"] is False
+
+
+@pytest.mark.asyncio
+async def test_list_holidays_returns_region_matches_in_date_range():
+    from mcp_servers.holiday_server import list_holidays
+
+    data = json.loads(await list_holidays("2026-06-01", "2026-06-05", "Telangana"))
+    assert data["count"] == 1
+    assert data["holidays"][0]["name"] == "Telangana Formation Day"
+    assert data["dataset_coverage"] == "2026 only"
+
+
+@pytest.mark.asyncio
+async def test_list_holidays_rejects_reversed_ranges():
+    from mcp_servers.holiday_server import list_holidays
+
+    data = json.loads(await list_holidays("2026-06-05", "2026-06-01"))
+    assert "error" in data
 
 
 # --- Google Calendar Server Tests (Mocked API) ---

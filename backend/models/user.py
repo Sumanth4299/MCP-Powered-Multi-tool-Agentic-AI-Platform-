@@ -1,6 +1,5 @@
 import uuid
-from sqlalchemy import String
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy import String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from backend.models.base import Base, TimestampMixin
@@ -14,7 +13,7 @@ class User(Base, TimestampMixin):
     __tablename__ = "users"
 
     id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
+        Uuid(as_uuid=True),  # portable: native UUID on PostgreSQL, CHAR(32) on SQLite
         primary_key=True,
         default=uuid.uuid4,
         index=True,
